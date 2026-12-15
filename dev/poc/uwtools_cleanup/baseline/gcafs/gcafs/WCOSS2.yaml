@@ -1,0 +1,16 @@
+# Captured by capture_baseline.sh. Do not edit.
+# global-workflow: 27e4a6bf8391156fe10de0eaba1e593c941bb191
+# inputs: system=gcafs RUN=gcafs machine=WCOSS2 DO_GEMPAK=NO
+CLEANUP_COM: 'YES'
+CLEANUP_FCST: 'YES'
+GEMPAK_CLEANUP: '240'
+RTOFS_CLEANUP: '24'
+SELECTIVE_CLEANUP_MAX: '144'
+SELECTIVE_CLEANUP_MIN: '24'
+max_tasks_per_node: '128'
+memory: 4096M
+ntasks: '1'
+selective_exclude_string: ''
+tasks_per_node: '1'
+threads_per_task: '1'
+walltime: 00:15:00
