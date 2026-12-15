@@ -1,0 +1,4 @@
+# Layer 6: GAEAC6 (config.resources `case ${machine}` + config.resources.GAEAC6).
+resources:
+  max_tasks_per_node: 192
+  memory: !remove

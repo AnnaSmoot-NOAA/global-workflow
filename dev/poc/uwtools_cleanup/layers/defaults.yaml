@@ -1,0 +1,9 @@
+# Layer 1: defaults hardcoded in dev/scripts/exglobal_cleanup.sh (${VAR:-default}) and
+# dev/jobs/JGLOBAL_CLEANUP. Used only when config.cleanup does not set a value.
+cleanup:
+  CLEANUP_COM: "YES"
+  CLEANUP_FCST: "YES"
+  SELECTIVE_CLEANUP_MIN: 24
+  SELECTIVE_CLEANUP_MAX: 120
+  RTOFS_CLEANUP: 24
+  selective_exclude: []

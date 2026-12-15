@@ -1,0 +1,6 @@
+# Layer 5: config.cleanup `case ${RUN}` branch for gdas | gfs.
+cleanup:
+  selective_exclude:
+    - "*prepbufr*"
+    - "*cnvstat.tar*"
+    - "*analysis.atm.a*.nc"

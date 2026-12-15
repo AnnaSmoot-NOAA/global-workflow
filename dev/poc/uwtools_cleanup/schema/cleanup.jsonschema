@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "global-workflow cleanup task configuration (uwtools PoC)",
+  "description": "Composed cleanup configuration. Unknown keys are allowed here (developers may add options); scripts/compose.py warns about them. Cross-field rules JSON Schema cannot express (SELECTIVE_CLEANUP_MIN <= SELECTIVE_CLEANUP_MAX) are errors raised by scripts/compose.py.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["cleanup", "resources"],
+  "$defs": {
+    "yes_no": {"enum": ["YES", "NO"]},
+    "hours": {"type": "integer", "minimum": 0},
+    "positive_int": {"type": "integer", "minimum": 1}
+  },
+  "properties": {
+    "cleanup": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "CLEANUP_COM",
+        "CLEANUP_FCST",
+        "SELECTIVE_CLEANUP_MIN",
+        "SELECTIVE_CLEANUP_MAX",
+        "RTOFS_CLEANUP",
+        "selective_exclude"
+      ],
+      "properties": {
+        "CLEANUP_COM": {"$ref": "#/$defs/yes_no", "description": "NO retains ROTDIR."},
+        "CLEANUP_FCST": {"$ref": "#/$defs/yes_no", "description": "Remove forecast DATA directories."},
+        "SELECTIVE_CLEANUP_MIN": {"$ref": "#/$defs/hours", "description": "Keep all files newer than this many hours."},
+        "SELECTIVE_CLEANUP_MAX": {"$ref": "#/$defs/hours", "description": "Selectively remove files between MIN and MAX hours old."},
+        "RTOFS_CLEANUP": {"$ref": "#/$defs/hours", "description": "Remove RTOFS directories older than this many hours."},
+        "selective_exclude": {
+          "type": "array",
+          "description": "find -name patterns retained during selective cleanup.",
+          "items": {"type": "string", "minLength": 1, "pattern": "^[^,\\s]+$"},
+          "uniqueItems": true
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["walltime", "ntasks", "tasks_per_node", "threads_per_task", "max_tasks_per_node"],
+      "properties": {
+        "walltime": {"type": "string", "pattern": "^[0-9]{2}:[0-5][0-9]:[0-5][0-9]$"},
+        "ntasks": {"$ref": "#/$defs/positive_int"},
+        "tasks_per_node": {"$ref": "#/$defs/positive_int"},
+        "threads_per_task": {"$ref": "#/$defs/positive_int"},
+        "max_tasks_per_node": {"$ref": "#/$defs/positive_int"},
+        "memory": {"type": "string", "pattern": "^[0-9]+(M|G|MB|GB)$"},
+        "is_exclusive": {"type": "boolean"},
+        "PARTITION_BATCH": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

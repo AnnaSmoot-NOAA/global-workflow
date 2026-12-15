@@ -1,0 +1,4 @@
+# Layer 5: config.cleanup `case ${RUN}` branch for enkf*.
+cleanup:
+  selective_exclude:
+    - "*f006.ens*"

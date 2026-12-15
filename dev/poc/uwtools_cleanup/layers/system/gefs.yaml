@@ -1,0 +1,3 @@
+# Layer 4: differences in the "cleanup" step of dev/parm/config/gefs/config.resources.
+resources:
+  walltime: "00:30:00"

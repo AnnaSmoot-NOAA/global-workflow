@@ -1,0 +1,7 @@
+# Layer 3: the "cleanup" step in dev/parm/config/{gfs,gcafs}/config.resources.
+resources:
+  walltime: "00:15:00"
+  ntasks: 1
+  tasks_per_node: 1
+  threads_per_task: 1
+  memory: 4096M

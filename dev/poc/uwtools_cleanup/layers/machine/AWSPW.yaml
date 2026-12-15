@@ -1,0 +1,5 @@
+# Layer 6: AWSPW (config.resources `case ${machine}` + config.resources.AWSPW).
+resources:
+  max_tasks_per_node: 48
+  PARTITION_BATCH: process
+  memory: !remove

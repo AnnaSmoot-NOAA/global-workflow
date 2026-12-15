@@ -1,0 +1,5 @@
+# Layer 7: dev/parm/config/gefs/config.resources.AWSPW (sfs symlinks to it).
+resources:
+  max_tasks_per_node: 24
+  tasks_per_node: 24
+  is_exclusive: true

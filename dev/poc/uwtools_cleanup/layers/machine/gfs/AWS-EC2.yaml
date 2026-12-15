@@ -1,0 +1,4 @@
+# Layer 7: dev/parm/config/gfs/config.resources.AWS-EC2 (gcafs, gefs, sfs have no such file).
+resources:
+  PARTITION_BATCH: processing
+  memory: !remove

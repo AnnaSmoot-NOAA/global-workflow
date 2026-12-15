@@ -1,0 +1,4 @@
+# Layer 6: AWS-EC2 (config.resources `case ${machine}` + config.resources.AWS-EC2).
+resources:
+  max_tasks_per_node: 48
+  PARTITION_BATCH: compute

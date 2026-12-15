@@ -1,0 +1,3 @@
+# Layer 6: WCOSS2 (config.resources `case ${machine}` + config.resources.WCOSS2).
+resources:
+  max_tasks_per_node: 128

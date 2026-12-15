@@ -1,0 +1,6 @@
+# Layer 6: AZUREPW (config.resources `case ${machine}` + config.resources.AZUREPW).
+resources:
+  max_tasks_per_node: 36
+  PARTITION_BATCH: compute
+  is_exclusive: true
+  memory: !remove

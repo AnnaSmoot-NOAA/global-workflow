@@ -1,0 +1,24 @@
+# Cases to compose and the rules for choosing layers. Not part of the composed config.
+#
+# systems: RUNs that include the cleanup task (dev/workflow/applications/*.py) and machines in the
+#   `case ${machine}` block of each system's config.resources.
+# run_groups: mirrors `case ${RUN}` in config.cleanup; the first matching glob wins, no match means
+#   no run layer.
+systems:
+  gfs:
+    runs: [gdas, gfs, enkfgdas, enkfgfs]
+    machines: &all [AWS-EC2, AWSPW, AZUREPW, CONTAINER, DERECHO, GAEAC6, GOOGLEPW, HERA, HERCULES, ORION, URSA, WCOSS2]
+  gcafs:
+    runs: [gcafs, gcdas]
+    machines: *all
+  gefs:
+    runs: [gefs]
+    machines: &no_container [AWS-EC2, AWSPW, AZUREPW, DERECHO, GAEAC6, GOOGLEPW, HERA, HERCULES, ORION, URSA, WCOSS2]
+  sfs:
+    runs: [sfs]
+    machines: *no_container
+run_groups:
+  - patterns: [gdas, gfs]
+    layer: run/gdas_gfs.yaml
+  - patterns: ["enkf*"]
+    layer: run/enkf.yaml

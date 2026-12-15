@@ -1,0 +1,6 @@
+# Layer 6: GOOGLEPW (config.resources `case ${machine}` + config.resources.GOOGLEPW).
+resources:
+  max_tasks_per_node: 30
+  PARTITION_BATCH: compute
+  is_exclusive: true
+  memory: !remove

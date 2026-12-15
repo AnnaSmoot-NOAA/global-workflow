@@ -1,0 +1,8 @@
+# Layer 2: dev/parm/config/gfs/config.cleanup (gcafs, gefs, and sfs symlink to it).
+# GEMPAK_CLEANUP is intentionally omitted (GEMPAK is being removed; see README).
+cleanup:
+  CLEANUP_COM: "YES"
+  CLEANUP_FCST: "YES"
+  SELECTIVE_CLEANUP_MAX: 144
+  SELECTIVE_CLEANUP_MIN: 24
+  RTOFS_CLEANUP: 24

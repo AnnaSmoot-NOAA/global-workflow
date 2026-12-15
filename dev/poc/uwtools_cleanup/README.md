@@ -60,15 +60,106 @@ with every supported machine) reduce to 40 distinct results, explained by three 
 Notes:
 
 - gefs and sfs do not support `CONTAINER` (their `config.resources` exits with "Unknown machine").
+  GW team: likely an oversight. The PoC reproduces current behavior, so those cases are excluded.
 - gcafs RUNs (`gcafs`, `gcdas`) fall through to an empty exclude list, unlike `gdas`/`gfs`.
-  Possibly intentional; worth confirming with GW maintainers.
+  GW team: likely an oversight. The PoC reproduces current behavior.
+- Machine values are mostly system-independent, with two exceptions that mirror GW's per-system
+  `config.resources.<machine>` files: gfs on AWS-EC2 (`PARTITION_BATCH=processing`, no `memory`)
+  and gefs/sfs on AWSPW (`max_tasks_per_node=24`, `tasks_per_node=24`, `is_exclusive=True`).
+
+## Layered YAML
+
+`scripts/compose.py` composes these layers in order (later overrides earlier; optional layers are
+skipped when absent) with `uwtools.api.config.compose_to_dict()`:
+
+| # | Layer                              | Mirrors                                                        |
+| - | ---------------------------------- | -------------------------------------------------------------- |
+| 1 | `defaults.yaml`                    | `${VAR:-default}` fallbacks in `exglobal_cleanup.sh`           |
+| 2 | `cleanup.yaml`                     | `config.cleanup` (GEMPAK omitted)                              |
+| 3 | `resources.yaml`                   | `"cleanup"` step of gfs/gcafs `config.resources`               |
+| 4 | `system/<system>.yaml` (optional)  | differences in gefs/sfs `config.resources`                     |
+| 5 | `run/<group>.yaml` (optional)      | `case ${RUN}` in `config.cleanup`, chosen via `cases.yaml`     |
+| 6 | `machine/<MACHINE>.yaml`           | `case ${machine}` in `config.resources` + `config.resources.<MACHINE>` |
+| 7 | `machine/<system>/<MACHINE>.yaml` (optional) | system-specific `config.resources.<MACHINE>` files   |
+
+`layers/cases.yaml` lists the cases (systems, RUNs with a cleanup task, supported machines) and the
+RUN-pattern rules; it is not part of the composed config. Machine layers drop keys with the uwtools
+`!remove` tag (e.g. `memory`, where `config.resources.<MACHINE>` runs `unset memory`).
+
+The composed config is typed and structured (`cleanup:` and `resources:` blocks; exclude patterns are
+a list). It is validated against `schema/cleanup.jsonschema` plus checks in `compose.py`, at three
+levels:
+
+| Level   | When                                                                                   | Effect                          |
+| ------- | -------------------------------------------------------------------------------------- | ------------------------------- |
+| Error   | Known setting missing or invalid (type, enum, range, pattern); `SELECTIVE_CLEANUP_MIN > SELECTIVE_CLEANUP_MAX`; unknown key with a non-scalar value | Case fails; nothing written |
+| Warning | Unknown key (a developer option or a typo such as `SELECTIVE_CLEANUP_MAXX`)            | Passed through unvalidated      |
+| Scope   | Options this PoC does not model yet                                                    | Documented here, not enforced   |
+
+Config options stay open to developers: unknown keys in `cleanup:`/`resources:` are exported to the
+task like any other; unknown top-level blocks are warned about and not exported. The cross-field rule
+cannot be expressed in JSON Schema and is checked in `compose.py`.
+
+**This is a proof of concept.** It models the cleanup settings present on `develop` at the pinned
+commit, not every option developers may add.
+
+## Compose, compare, test
+
+```bash
+# from dev/poc/uwtools_cleanup/, with the env active
+scripts/compose.py    # realized/<system>/<RUN>/<machine>{.yaml,.env.yaml}
+scripts/compare.py    # uwtools compare of each .env.yaml against its baseline file
+pytest tests          # equivalence, override, reproducibility, and invalid-config tests
+```
+
+`*.env.yaml` is the composed config as the exported shell variables the task reads (values as
+strings, exclude list joined with `", "` as `config.cleanup` does). `compare.py` ignores
+`GEMPAK_CLEANUP`, which is in the baseline but out of scope.
+
+Result at the pinned commit: 94/94 cases compose, validate, and match the baseline.
+
+## Decisions
+
+| Topic                         | Decision (2026-12-15)                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| Baseline branch               | Upstream `develop` (`dev/gfs.v17` is changing too quickly).                             |
+| Validation                    | Three levels: error, warning (unknown keys pass through), documented scope.            |
+| Layer selection               | Data file (`cases.yaml`) read by a GW integration module (`compose.py`), per proposal Appendix B; run from experiment setup (`setup_expt.py`) once wired in. |
+| Handoff to the existing task  | Generated shell `config.cleanup` with exported variables (adapter not yet built).       |
+| wxflow vs uwtools             | Support both during the PoC; ownership decided in Phase 3 (proposal sections 9, 10, 12). |
+| Code location                 | `dev/poc/` on a fork branch now; draft PR to NOAA-EMC/global-workflow for the Phase 1 review. |
+
+## Findings so far
+
+- Composition, overrides, and key removal (`!remove`) covered every layering pattern in the cleanup
+  config (script defaults, config file, per-system, per-RUN `case`, per-machine, per-system-machine)
+  without Jinja.
+- Layer selection (which files to compose for a system/RUN/machine) lives outside uwtools, in
+  `cases.yaml` + `compose.py`, as it does in GW today (`EXPDIR` per system, `config.resources.<machine>`).
+- JSON Schema cannot express cross-field numeric rules or warnings; a small Python layer adds both.
+- uwtools `compare()` takes file paths only, so filtered comparisons need temporary files.
+- uwtools 2.23.0 emits a jsonschema `RefResolver` deprecation warning during validation.
+- Cleanup resources have two consumers, so any adapter must keep both working:
+  - Workflow generation: `Tasks.get_resource()` (`dev/workflow/rocoto/tasks.py`, shared by the ecFlow
+    generator) reads `walltime`, `ntasks`, `tasks_per_node`, `threads_per_task`, `memory`, and
+    `is_exclusive` via wxflow `Configuration.parse_config()`, which sources the shell configs.
+  - Runtime: `JGLOBAL_CLEANUP` sources `config.cleanup` (and so `config.resources`), then
+    `env/<machine>.env`, which exits 2 unless `ntasks`, `tasks_per_node`, and `max_tasks_per_node`
+    are set. `exglobal_cleanup.sh` itself uses none of the resource variables.
+- wxflow is used in 123 Python files (scripts, workflow generator, `ush/python`), mostly `Logger`,
+  `AttrDict`, `cast_strdict_as_dtypedict`, `FileHandler`, and `Configuration`. uwtools is not used
+  outside this PoC.
+- `uw config realize --output-format sh` writes `KEY=value` without `export`. Both consumers need
+  exported variables: `exglobal_cleanup.sh` runs as a child process (unexported values would silently
+  fall back to script defaults, e.g. `SELECTIVE_CLEANUP_MAX=120` instead of 144), and wxflow
+  `Configuration.parse_config()` collects variables with `env -0`. The adapter must add `export`.
 
 ## Layout
 
 ```
-layers/     layered YAML (defaults, base, run/<RUN>.yaml)
+layers/     layered YAML and cases.yaml (see "Layered YAML")
 schema/     JSON Schema for the composed cleanup config
-scripts/    capture_baseline.sh, compose.py
+scripts/    capture_baseline.sh, env_diff.py, compose.py, compare.py
 baseline/   effective values captured from the existing shell config path
 realized/   composed + realized YAML (generated, not tracked)
 tests/      equivalence and validation tests
