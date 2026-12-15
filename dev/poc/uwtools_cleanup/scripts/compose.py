@@ -103,27 +103,37 @@ def to_env(config: dict) -> dict[str, str]:
     return dict(sorted(env.items()))
 
 
-def compose_case(system: str, run: str, machine: str, cases: dict, outdir: Path) -> bool:
-    name = f"{system}/{run}/{machine}"
+def compose_config(system: str, run: str, machine: str, cases: dict) -> dict | None:
+    """
+    Compose and validate one case. Returns None (after reporting errors) if it is invalid.
+    """
+    name = f"{system}/{run or '*'}/{machine}"
     layers = layers_for(system, run, machine, cases)
     config = compose_to_dict(configs=layers, realize=True)
     if not validate(schema_file=SCHEMA, config_data=config):
         print(f"FAIL {name}: schema validation", file=sys.stderr)
-        return False
+        return None
     if errors := check_constraints(config):
         for error in errors:
             print(f"FAIL {name}: {error}", file=sys.stderr)
-        return False
+        return None
     for key in unknown_keys(config):
         note = "" if "." in key else " (top-level block; not exported to the task)"
         print(f"WARNING {name}: unknown key {key}, not validated; check for typos{note}", file=sys.stderr)
+    shown = [str(p.relative_to(LAYERS)) if p.is_relative_to(LAYERS) else str(p) for p in layers]
+    print(f"ok   {name}: " + " ".join(shown))
+    return config
+
+
+def compose_case(system: str, run: str, machine: str, cases: dict, outdir: Path) -> bool:
+    config = compose_config(system, run, machine, cases)
+    if config is None:
+        return False
     dst = outdir / system / run / f"{machine}.yaml"
     dst.parent.mkdir(parents=True, exist_ok=True)
     realize(input_config=config, output_file=dst, total=True)
     with (outdir / system / run / f"{machine}.env.yaml").open("w") as f:
         yaml.safe_dump(to_env(config), f, default_flow_style=False)
-    shown = [str(p.relative_to(LAYERS)) if p.is_relative_to(LAYERS) else str(p) for p in layers]
-    print(f"ok   {name}: " + " ".join(shown))
     return True
 
 

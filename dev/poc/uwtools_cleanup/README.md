@@ -31,6 +31,8 @@ all systems.
 ```bash
 mamba create -p ./env -c conda-forge --override-channels uwtools=2.23.0 pytest shellcheck go-shfmt pycodestyle
 conda activate ./env
+# wxflow at the commit pinned by global-workflow's sorc/wxflow submodule (for the compatibility test)
+pip install "git+https://github.com/NOAA-EMC/wxflow@293d5f442e5a3d6b2563c6724eb16f06f5b05d9f"
 ```
 
 ## Capturing the baseline
@@ -103,20 +105,35 @@ cannot be expressed in JSON Schema and is checked in `compose.py`.
 **This is a proof of concept.** It models the cleanup settings present on `develop` at the pinned
 commit, not every option developers may add.
 
-## Compose, compare, test
+## Compose, compare, adapt, test
 
 ```bash
 # from dev/poc/uwtools_cleanup/, with the env active
 scripts/compose.py    # realized/<system>/<RUN>/<machine>{.yaml,.env.yaml}
 scripts/compare.py    # uwtools compare of each .env.yaml against its baseline file
-pytest tests          # equivalence, override, reproducibility, and invalid-config tests
+scripts/adapter.py    # realized/expdir/<system>/<machine>/config.cleanup (drop-in replacement)
+pytest tests          # equivalence, validation, adapter, and wxflow compatibility tests
 ```
 
 `*.env.yaml` is the composed config as the exported shell variables the task reads (values as
 strings, exclude list joined with `", "` as `config.cleanup` does). `compare.py` ignores
 `GEMPAK_CLEANUP`, which is in the baseline but out of scope.
 
-Result at the pinned commit: 94/94 cases compose, validate, and match the baseline.
+### Adapter (option 1)
+
+`adapter.py` writes one `config.cleanup` per system/machine, the granularity of an `EXPDIR`. It is
+self-contained (does not source `config.resources`) and exports every variable. Values that differ
+by RUN go in a `case "${RUN}"` block built from the `run_groups` globs in `cases.yaml` (`gdas | gfs`,
+`enkf*`, `*`), so any RUN gets the same values as from the original file, not only the RUNs listed.
+Nothing in the existing task or generator changes; uwtools is not needed at runtime.
+
+`tests/test_adapter.py` checks, for every case, that sourcing the generated file in a clean shell
+gives the baseline values, that values reach a child process (as `exglobal_cleanup.sh` is), and that
+wxflow `Configuration.parse_config()` (as used by the workflow generator) returns the same values
+from the generated and original files.
+
+Result at the pinned commit: 94/94 cases compose, validate, and match the baseline, through both
+the composed YAML and the generated `config.cleanup` (sourced by bash and parsed by wxflow).
 
 ## Decisions
 
@@ -125,7 +142,7 @@ Result at the pinned commit: 94/94 cases compose, validate, and match the baseli
 | Baseline branch               | Upstream `develop` (`dev/gfs.v17` is changing too quickly).                             |
 | Validation                    | Three levels: error, warning (unknown keys pass through), documented scope.            |
 | Layer selection               | Data file (`cases.yaml`) read by a GW integration module (`compose.py`), per proposal Appendix B; run from experiment setup (`setup_expt.py`) once wired in. |
-| Handoff to the existing task  | Generated shell `config.cleanup` with exported variables (adapter not yet built).       |
+| Handoff to the existing task  | Generated shell `config.cleanup` with exported variables (`scripts/adapter.py`).        |
 | wxflow vs uwtools             | Support both during the PoC; ownership decided in Phase 3 (proposal sections 9, 10, 12). |
 | Code location                 | `dev/poc/` on a fork branch now; draft PR to NOAA-EMC/global-workflow for the Phase 1 review. |
 
@@ -152,15 +169,20 @@ Result at the pinned commit: 94/94 cases compose, validate, and match the baseli
 - `uw config realize --output-format sh` writes `KEY=value` without `export`. Both consumers need
   exported variables: `exglobal_cleanup.sh` runs as a child process (unexported values would silently
   fall back to script defaults, e.g. `SELECTIVE_CLEANUP_MAX=120` instead of 144), and wxflow
-  `Configuration.parse_config()` collects variables with `env -0`. The adapter must add `export`.
+  `Configuration.parse_config()` collects variables with `env -0`. The adapter adds `export`; with
+  it removed, 192 adapter tests fail.
+- `config.cleanup` is one file per `EXPDIR` serving every RUN through `case ${RUN}` globs, so the
+  adapter must generate per system/machine with a `case` block, not per RUN. An early version that
+  listed RUN names instead of globs lost `enkf*` matching for RUNs such as `enkfgcdas`.
 
 ## Layout
 
 ```
+SUMMARY.md  results, gaps, and recommendations (deliverable 5)
 layers/     layered YAML and cases.yaml (see "Layered YAML")
 schema/     JSON Schema for the composed cleanup config
-scripts/    capture_baseline.sh, env_diff.py, compose.py, compare.py
+scripts/    capture_baseline.sh, env_diff.py, compose.py, compare.py, adapter.py
 baseline/   effective values captured from the existing shell config path
-realized/   composed + realized YAML (generated, not tracked)
-tests/      equivalence and validation tests
+realized/   composed YAML and generated config.cleanup files (generated, not tracked)
+tests/      equivalence, validation, adapter, and wxflow compatibility tests
 ```

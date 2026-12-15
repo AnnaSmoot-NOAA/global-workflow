@@ -1,0 +1,69 @@
+# uwtools configuration PoC: summary
+
+Section 7 of *Integrating uwtools with Global-Workflow* asked whether uwtools can manage
+configuration for one existing GW task. Task: `exglobal_cleanup.sh`. Baseline: upstream `develop`
+@ `f2d59f2`. uwtools 2.23.0; wxflow 0.4.1 (GW submodule pin). Details are in [README.md](README.md).
+
+## Result
+
+The PoC meets the section 7.4 success criteria. For all 94 supported system/RUN/machine
+combinations (gfs, gcafs, gefs, sfs; 12 machines), the cleanup configuration:
+
+- composes from layered YAML with `uwtools.api.config.compose_to_dict()`,
+- validates against a schema, and
+- matches the values produced by the current shell config path, checked with
+  `uwtools.api.config.compare()`.
+
+A generated drop-in `config.cleanup` gives the same values when sourced by bash, when read by a
+child process (as `exglobal_cleanup.sh` is), and when parsed by wxflow `Configuration.parse_config()`
+(as the Rocoto/ecFlow generators do). No GW code outside `dev/poc/` changed, and uwtools is not
+needed at runtime. 207 tests cover this.
+
+| Deliverable (7.3)              | Status                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| 1. Layered YAML                | Done: 7 layers incl. per-system, per-RUN, per-machine, system-machine |
+| 2. Schema                      | Done: errors for invalid values, warnings for unknown keys            |
+| 3. Equivalence check           | Done: `uw` compare, 94/94 match                                       |
+| 4. Adapter                     | Done: generated `config.cleanup`, bash- and wxflow-compatible         |
+| 5. Summary                     | This document                                                         |
+
+## What works with current uwtools
+
+- Layering: later files override earlier ones; `!remove` reproduces `unset memory`; lists replace
+  rather than merge, as needed. No Jinja was required for cleanup.
+- Validation: JSON Schema catches type, enum, range, pattern, and missing-key errors before any task
+  runs, with clear messages.
+- Comparison: `compare()` reports value-level differences; a deliberately broken layer was caught.
+- Typed configuration: the exclude list is a real list instead of a comma-joined string.
+
+## Gaps
+
+| Gap                                                                  | Workaround in PoC                     |
+| -------------------------------------------------------------------- | ------------------------------------- |
+| Shell output (`--output-format sh`) has no `export`; values silently miss child processes and wxflow | Adapter writes `export` lines |
+| No conditional output (`case ${RUN}`) for one file serving many RUNs  | Adapter generates the `case` block    |
+| JSON Schema cannot express cross-field rules (MIN <= MAX) or warnings | Small Python check in `compose.py`    |
+| Choosing layers for a system/RUN/machine is outside uwtools          | `cases.yaml` + `compose.py`           |
+| `compare()` accepts file paths only                                  | Temporary files                       |
+| jsonschema `RefResolver` deprecation warning during validation        | None (cosmetic)                       |
+
+Resolution and machine settings: machine settings were fully covered. Cleanup has no resolution
+(`CASE`) dependence, so resolution layering was not exercised.
+
+GW findings (outside uwtools): gefs/sfs lack `CONTAINER` support, and gcafs RUNs get no
+selective-cleanup exclusions. The GW team considers both likely oversights.
+
+## Recommendations
+
+1. Review these results with the GW team and Alex at the Phase 1 review, via a draft PR to
+   NOAA-EMC/global-workflow.
+2. Propose to the uwtools team: an `export` option for shell output, and a way to express
+   cross-field rules or warnings alongside schemas.
+3. Phase 2: apply the same pattern to a task with resolution-dependent settings (e.g.
+   `exglobal_prep_sfc.sh`), and to a pygfs task (`exglobal_stage_ic.py`) for a Python comparison.
+4. Phase 2: run the composition from experiment setup (`setup_expt.py`) so `EXPDIR` receives the
+   generated config, and add the equivalence check to CI.
+5. Phase 3: decide wxflow/uwtools ownership by area (section 10). The PoC touched wxflow only through
+   `Configuration.parse_config()`, which needed no changes.
+
+Out of scope, unchanged: J-job/ex-script generation, NCO/EE2 compliance, runtime changes, GEMPAK.
