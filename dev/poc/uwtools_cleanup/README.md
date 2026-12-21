@@ -135,6 +135,19 @@ from the generated and original files.
 Result at the pinned commit: 94/94 cases compose, validate, and match the baseline, through both
 the composed YAML and the generated `config.cleanup` (sourced by bash and parsed by wxflow).
 
+## Using the generated config in an experiment (manual)
+
+After `setup_expt.py` creates `EXPDIR`, and before the workflow XML is generated, copy
+`realized/expdir/<system>/<MACHINE>/config.cleanup` over `EXPDIR/config.cleanup`. If the XML was
+already generated, re-run `setup_workflow.py` with the same arguments.
+
+- `unset HOMEglobal` before running `setup_workflow.py` by hand. `config.base` exports it, and wxflow
+  only collects variables that a config file adds, so a pre-set value makes `HOMEglobal` look missing.
+- On a busy system, jobs in the default `batch` QOS can wait a long time. For short test jobs,
+  `scontrol update JobId=<id> QOS=debug TimeLimit=00:30:00` moved pending jobs to the front on Ursa.
+  Rocoto only advances when `rocotorun` is called, so keep a polling loop running for as long as the
+  longest expected queue wait.
+
 ## Decisions
 
 | Topic                         | Decision (2026-12-15)                                                                   |

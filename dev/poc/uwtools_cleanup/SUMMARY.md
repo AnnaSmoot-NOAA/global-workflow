@@ -27,6 +27,32 @@ needed at runtime. 207 tests cover this.
 | 4. Adapter                     | Done: generated `config.cleanup`, bash- and wxflow-compatible         |
 | 5. Summary                     | This document                                                         |
 
+## Real run: C48_ATM on Ursa
+
+The PoC `config.cleanup` was used in a real experiment, not only in the equivalence tests.
+
+- **Setup:** Rocoto, `dev/ci/cases/pr/C48_ATM.yaml` (forecast-only GFS, one cycle), on Ursa with the GW
+  tree at the branch head. Two experiments were created from the same case: a control with the stock
+  `config.cleanup`, and a PoC experiment in which `EXPDIR/config.cleanup` was replaced by the file from
+  `scripts/adapter.py` before the workflow XML was regenerated.
+- **Workflow generation:** the generated Rocoto XML is identical for both experiments except for the
+  creation timestamp.
+- **Run:** all 35 tasks succeeded in both experiments, and the cycle completed. `gfs_cleanup` exited 0
+  in both (about 9 s each).
+- **Job behavior:** the cleanup logs show the same values for `SELECTIVE_CLEANUP_MIN/MAX`,
+  `RTOFS_CLEANUP`, `selective_exclude_string`, and the resource variables. The remaining differences
+  are expected: the stock file also exports `GEMPAK_CLEANUP` (out of scope), it sets values in several
+  steps by sourcing `config.resources` where the PoC file exports final values directly, and job
+  numbers, PIDs, and timestamps differ.
+- **Re-run on Ursa:** 94/94 cases compose and validate, 94/94 match the baseline, a freshly
+  re-captured baseline is identical to the committed one, and 207 tests pass (uwtools 2.23.0,
+  wxflow 0.4.1).
+
+Limits of this test: it is a single cycle, so cleanup found little or nothing old enough to delete. It
+shows that the generated file loads and that the real job behaves the same, but it does not exercise
+the deletion logic on aged data. Only Rocoto was tested; ecFlow was not. The config swap was done by
+hand; nothing in `setup_expt.py` calls the adapter.
+
 ## What works with current uwtools
 
 - Layering: later files override earlier ones; `!remove` reproduces `unset memory`; lists replace
@@ -57,12 +83,14 @@ selective-cleanup exclusions. The GW team considers both likely oversights.
 
 1. Review these results with the GW team and Alex at the Phase 1 review, via a draft PR to
    NOAA-EMC/global-workflow.
+1a. Repeat the C48_ATM run with ecFlow (`dev/ci/cases/ecflowpr/C48_ATM_ecflow.yaml`) and with multiple
+   cycles or staged aged data to exercise the deletion logic.
 2. Propose to the uwtools team: an `export` option for shell output, and a way to express
    cross-field rules or warnings alongside schemas.
 3. Phase 2: apply the same pattern to a task with resolution-dependent settings (e.g.
    `exglobal_prep_sfc.sh`), and to a pygfs task (`exglobal_stage_ic.py`) for a Python comparison.
 4. Phase 2: run the composition from experiment setup (`setup_expt.py`) so `EXPDIR` receives the
-   generated config, and add the equivalence check to CI.
+   generated config (opt-in, after the manual test above), and add the equivalence check to CI.
 5. Phase 3: decide wxflow/uwtools ownership by area (section 10). The PoC touched wxflow only through
    `Configuration.parse_config()`, which needed no changes.
 
