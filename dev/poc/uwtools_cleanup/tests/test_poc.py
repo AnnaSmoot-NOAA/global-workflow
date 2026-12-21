@@ -48,6 +48,16 @@ def test_later_layer_overrides_earlier(tmp_path):
     assert env["SELECTIVE_CLEANUP_MAX"] == "168"
 
 
+def test_override_option_is_composed_last(tmp_path):
+    compose.set_overrides([POC / "layers" / "test" / "short_windows.yaml"])
+    try:
+        assert compose.compose_case(*CASE, CASES, tmp_path / "out")
+    finally:
+        compose.set_overrides([])
+    env = yaml.safe_load((tmp_path / "out/gfs/gdas/URSA.env.yaml").read_text())
+    assert (env["SELECTIVE_CLEANUP_MIN"], env["SELECTIVE_CLEANUP_MAX"]) == ("6", "12")
+
+
 def test_composition_is_reproducible(tmp_path):
     assert composed(tmp_path / "a") and composed(tmp_path / "b")
     for name in ("URSA.yaml", "URSA.env.yaml"):

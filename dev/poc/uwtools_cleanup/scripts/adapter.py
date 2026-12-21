@@ -94,8 +94,12 @@ def generate(outdir: Path, cases: dict) -> bool:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-o", "--outdir", type=Path, default=compose.POC / "realized" / "expdir")
+    parser.add_argument("--override", action="append", type=Path, metavar="FILE",
+                        help="Extra YAML layer composed last, e.g. to shorten cleanup windows for a test "
+                        "(can be repeated)")
     parser.add_argument("-v", "--verbose", action="store_true", help="Show uwtools log output")
     args = parser.parse_args()
+    compose.set_overrides(args.override)
     use_uwtools_logger(quiet=not args.verbose)
     cases = yaml.safe_load((compose.LAYERS / "cases.yaml").read_text())
     ok = generate(args.outdir, cases)

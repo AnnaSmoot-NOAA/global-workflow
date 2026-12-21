@@ -1,0 +1,6 @@
+# Override for multi-cycle deletion tests (use with `--override`; not part of the normal layers).
+# Shortens the cleanup windows so a few 6-hourly cycles reach both stages: selective removal
+# (SELECTIVE_CLEANUP_MIN..MAX hours old) and removal of everything older than MAX.
+cleanup:
+  SELECTIVE_CLEANUP_MIN: 6
+  SELECTIVE_CLEANUP_MAX: 12

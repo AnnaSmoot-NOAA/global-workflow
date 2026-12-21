@@ -119,6 +119,11 @@ pytest tests          # equivalence, validation, adapter, and wxflow compatibili
 strings, exclude list joined with `", "` as `config.cleanup` does). `compare.py` ignores
 `GEMPAK_CLEANUP`, which is in the baseline but out of scope.
 
+`compose.py` and `adapter.py` accept `--override FILE` (repeatable) to compose an extra YAML layer
+last, for tests that need different values, e.g. `layers/test/short_windows.yaml` shortens the cleanup
+windows so a few cycles reach the deletion logic. The results then differ from the baseline by design,
+so do not run `compare.py` on them.
+
 ### Adapter (option 1)
 
 `adapter.py` writes one `config.cleanup` per system/machine, the granularity of an `EXPDIR`. It is

@@ -26,6 +26,8 @@ from uwtools.api.logging import use_uwtools_logger
 POC = Path(__file__).resolve().parent.parent
 LAYERS = POC / "layers"
 SCHEMA = POC / "schema" / "cleanup.jsonschema"
+# Extra layers (--override) composed after all others, so they take precedence.
+OVERRIDES: list[Path] = []
 
 
 def layers_for(system: str, run: str, machine: str, cases: dict) -> list[Path]:
@@ -51,7 +53,7 @@ def layers_for(system: str, run: str, machine: str, cases: dict) -> list[Path]:
     for path, required in ordered:
         if required and not path.is_file():
             raise FileNotFoundError(path)
-    return [p for p, _ in ordered if p and p.is_file()]
+    return [p for p, _ in ordered if p and p.is_file()] + OVERRIDES
 
 
 def check_constraints(config: dict) -> list[str]:
@@ -137,13 +139,27 @@ def compose_case(system: str, run: str, machine: str, cases: dict, outdir: Path)
     return True
 
 
+def set_overrides(paths: list[Path] | None) -> None:
+    """
+    Use these YAML files as extra highest-precedence layers for every case.
+    """
+    for path in paths or []:
+        if not path.is_file():
+            sys.exit(f"Override layer not found: {path}")
+    OVERRIDES[:] = [p.resolve() for p in paths or []]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-o", "--outdir", type=Path, default=POC / "realized")
     parser.add_argument("--case", action="append", metavar="SYSTEM/RUN/MACHINE",
                         help="Compose only these cases (default: all in layers/cases.yaml)")
+    parser.add_argument("--override", action="append", type=Path, metavar="FILE",
+                        help="Extra YAML layer composed last, e.g. to shorten cleanup windows for a test "
+                        "(can be repeated; results then differ from the baseline by design)")
     parser.add_argument("-v", "--verbose", action="store_true", help="Show uwtools log output")
     args = parser.parse_args()
+    set_overrides(args.override)
     use_uwtools_logger(quiet=not args.verbose)
     cases = yaml.safe_load((LAYERS / "cases.yaml").read_text())
     selected = [
