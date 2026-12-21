@@ -143,6 +143,12 @@ already generated, re-run `setup_workflow.py` with the same arguments.
 
 - `unset HOMEglobal` before running `setup_workflow.py` by hand. `config.base` exports it, and wxflow
   only collects variables that a config file adds, so a pre-set value makes `HOMEglobal` look missing.
+- For ecFlow, `run_ecflow_case.py` creates the experiment, the suite, and loads it in one step, so
+  replace `config.cleanup` afterwards, re-run `setup_workflow.py <EXPDIR> ecflow` to rebuild the `.def`
+  and `ecf_scripts/`, then replace the suite on the server (`ecflow_client --delete=force yes /<suite>`,
+  then `--load=<EXPDIR>/<suite>.def`). The cleanup task's Slurm settings are in
+  `ecf_scripts/sbatch_headers/cleanup.hdr`. A new server is started once with `ecflow_start.sh` on
+  `uecflow01`.
 - On a busy system, jobs in the default `batch` QOS can wait a long time. For short test jobs,
   `scontrol update JobId=<id> QOS=debug TimeLimit=00:30:00` moved pending jobs to the front on Ursa.
   Rocoto only advances when `rocotorun` is called, so keep a polling loop running for as long as the

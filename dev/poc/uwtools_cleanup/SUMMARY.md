@@ -50,8 +50,19 @@ The PoC `config.cleanup` was used in a real experiment, not only in the equivale
 
 Limits of this test: it is a single cycle, so cleanup found little or nothing old enough to delete. It
 shows that the generated file loads and that the real job behaves the same, but it does not exercise
-the deletion logic on aged data. Only Rocoto was tested; ecFlow was not. The config swap was done by
-hand; nothing in `setup_expt.py` calls the adapter.
+the deletion logic on aged data. The config swap was done by hand; nothing in `setup_expt.py` calls
+the adapter.
+
+### ecFlow (C48_ATM_ecflow, ecFlow 5.11.4)
+
+The same control-versus-PoC comparison was repeated with ecFlow, using
+`dev/ci/cases/ecflowpr/C48_ATM_ecflow.yaml` and a server on `uecflow01`:
+
+- The PoC suite was rebuilt after the `config.cleanup` swap. Its `.def`, `sbatch_headers/cleanup.hdr`,
+  and the rest of `ecf_scripts/` are identical to the control's apart from the experiment name. The
+  cleanup header carries the walltime, node, task, and CPU settings.
+- Both suites ran to completion with no aborted tasks. `gfs_cleanup` exited 0 in both, with the same
+  cleanup variables and exclude string in the job logs.
 
 ## What works with current uwtools
 
@@ -83,8 +94,8 @@ selective-cleanup exclusions. The GW team considers both likely oversights.
 
 1. Review these results with the GW team and Alex at the Phase 1 review, via a draft PR to
    NOAA-EMC/global-workflow.
-1a. Repeat the C48_ATM run with ecFlow (`dev/ci/cases/ecflowpr/C48_ATM_ecflow.yaml`) and with multiple
-   cycles or staged aged data to exercise the deletion logic.
+1a. Repeat the C48_ATM run with multiple cycles or staged aged data to exercise the deletion logic, and
+   with another system and machine.
 2. Propose to the uwtools team: an `export` option for shell output, and a way to express
    cross-field rules or warnings alongside schemas.
 3. Phase 2: apply the same pattern to a task with resolution-dependent settings (e.g.
