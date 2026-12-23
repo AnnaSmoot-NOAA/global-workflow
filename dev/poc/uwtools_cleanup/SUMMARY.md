@@ -64,6 +64,26 @@ The same control-versus-PoC comparison was repeated with ecFlow, using
 - Both suites ran to completion with no aborted tasks. `gfs_cleanup` exited 0 in both, with the same
   cleanup variables and exclude string in the job logs.
 
+### Second machine: C48_ATM on Hercules (Rocoto)
+
+The C48_ATM Rocoto comparison was repeated on Hercules (MSU), with the same pins (uwtools 2.23.0,
+wxflow `293d5f4`, environment from the `miniconda3` module) and the branch checked out there:
+
+- The PoC checks reproduce: 94/94 cases compose, validate, and match the baseline, a freshly
+  re-captured baseline is identical to the committed one, and 208 tests pass.
+- The generated `config.cleanup` for `HERCULES` carries the Hercules value `max_tasks_per_node=80`
+  (Ursa: 192). The PoC experiment's Rocoto XML, regenerated after the swap, is identical to the
+  control's apart from the creation timestamp.
+- Both experiments ran to completion (31 tasks each; the archive tasks are absent because
+  Hercules defaults to `DO_ARCHCOM="NO"`). `gfs_cleanup` exited 0 in both, with identical cleanup
+  variables, resource values, and exclude string in the job logs.
+- The queue was not a problem on Hercules: both experiments finished in about 40 minutes with no QOS
+  changes.
+- `HOMEDIR` in the Hercules host file (`/work2/noaa/global/${USER}`) does not exist for every user;
+  it was not needed for this case.
+
+This is the single-cycle case again, so it does not exercise the deletion logic on Hercules.
+
 ### Multi-cycle deletion test (C96C48_hybatmDA, Rocoto, Ursa)
 
 To exercise the deletion logic, the cycled hybrid DA case `dev/ci/cases/pr/C96C48_hybatmDA.yaml` was
@@ -134,7 +154,8 @@ like `enkfgdas.t18z.ensmean.atm.f006.nc`; it may be stale.
 
 1. Review these results with the GW team and Alex at the Phase 1 review, via a draft PR to
    NOAA-EMC/global-workflow.
-1a. Repeat the multi-cycle test on another system (gefs, sfs, gcafs) and on another machine.
+1a. Repeat the multi-cycle test on another system (gefs, sfs, gcafs) and on Hercules or another machine
+   (the single-cycle C48_ATM test has been done on Ursa and Hercules).
 2. Propose to the uwtools team: an `export` option for shell output, and a way to express
    cross-field rules or warnings alongside schemas.
 3. Phase 2: apply the same pattern to a task with resolution-dependent settings (e.g.
