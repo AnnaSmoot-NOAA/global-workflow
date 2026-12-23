@@ -79,16 +79,24 @@ two apart from the timestamp.
   directory are identical. The 12/21 06Z cycle was cleaned by the later cleanup in both: `gdas` went from
   about 550 files to 8 (the files inspected were `*analysis.atm.a*.nc` and `cnvstat.tar` files, the
   `gdas` exclude patterns) and the `enkfgdas` directory was removed.
-- **Limit: the delete-everything stage was not exercised.** Cleanup only deletes a cycle once that
-  cycle's Rocoto log shows "This cycle is complete: Success". The 18Z and 00Z cycles completed only
-  after the later cleanups had run (held by the 3-hour `gfs_fcst_seg0` job that cleanup waits on), so
-  those cleanups skipped them. Only the selective stage (files between MIN and MAX hours old, with the
-  exclude patterns) was compared. Files older than MAX were never removed in this run.
+- **First pass limit:** the delete-everything stage was not exercised. Cleanup only deletes a cycle
+  once that cycle's Rocoto log shows "This cycle is complete: Success". The 18Z and 00Z cycles completed
+  only after the later cleanups had run (held by the 3-hour `gfs_fcst_seg0` job that cleanup waits on),
+  so those cleanups skipped them and only the selective stage (files between MIN and MAX hours old, with
+  the exclude patterns) was compared.
+- **Second pass (delete-everything stage):** once all four cycles had completed, `gdas_cleanup` and
+  `enkfgdas_cleanup` for the 12Z cycle were rerun with `rocotoboot` in both experiments. The file lists
+  in COM were identical afterwards (3508 files before, 1994 after, in each). The 12/20 18Z cycle, older
+  than `MAX`, was removed completely (`gdas` 311 to 0 files, `enkfgdas` 299 to 0). The 12/21 00Z `gdas`
+  cycle was thinned from 552 files to 8, all of which match the exclude patterns (`*analysis.atm.a*.nc`,
+  `*cnvstat.tar*`, `*prepbufr*`); the 00Z `enkfgdas` cycle was removed completely. The 12Z cycle and
+  the `gfs` directory were untouched, as the windows predict.
 - **Other limits:** one system (gfs) on one machine (Ursa). The `enkf*` exclude pattern
-  (`*f006.ens*`) was in effect, but the removed `enkfgdas` directory means the retention of excluded
-  files for that RUN was not observed. ecFlow was not tested for the cycled case: the cleanup script
-  reads Rocoto cycle logs, so it deletes nothing under ecFlow, and the repository's ecFlow generator
-  is forecast-only.
+  (`*f006.ens*`) matched no file in this case (the ensemble files are named like
+  `enkfgdas.t18z.ensmean.atm.f006.nc`), so retention of excluded files for that RUN was not
+  observed; the pattern may not match current file names, which is a question for the GW team.
+  ecFlow was not tested for the cycled case: the cleanup script reads Rocoto cycle logs, so it deletes
+  nothing under ecFlow, and the repository's ecFlow generator is forecast-only.
 - **Environment note:** `DO_ARCHCOM` defaults to `YES` on Ursa, and the cycled archive tasks failed
   with `hsi chgrp rstprod ... HPSS_EPERM` (no HPSS permission to set the restricted group). The archive
   tasks were turned off in both experiments (`DO_ARCHCOM="NO"` in `config.base`, then the XML was
@@ -118,15 +126,15 @@ Resolution and machine settings: machine settings were fully covered. Cleanup ha
 (`CASE`) dependence, so resolution layering was not exercised.
 
 GW findings (outside uwtools): gefs/sfs lack `CONTAINER` support, and gcafs RUNs get no
-selective-cleanup exclusions. The GW team considers both likely oversights.
+selective-cleanup exclusions. The GW team considers both likely oversights. In the multi-cycle test,
+the `enkf*` exclude pattern `*f006.ens*` matched no file in the case, whose ensemble files are named
+like `enkfgdas.t18z.ensmean.atm.f006.nc`; it may be stale.
 
 ## Recommendations
 
 1. Review these results with the GW team and Alex at the Phase 1 review, via a draft PR to
    NOAA-EMC/global-workflow.
-1a. Repeat the multi-cycle test so the delete-everything stage is exercised (for example by rerunning
-   cleanup for the later cycles once every cycle has completed, or by making the 18Z and 00Z cycles
-   complete before the later cleanups), and on another system and machine.
+1a. Repeat the multi-cycle test on another system (gefs, sfs, gcafs) and on another machine.
 2. Propose to the uwtools team: an `export` option for shell output, and a way to express
    cross-field rules or warnings alongside schemas.
 3. Phase 2: apply the same pattern to a task with resolution-dependent settings (e.g.
