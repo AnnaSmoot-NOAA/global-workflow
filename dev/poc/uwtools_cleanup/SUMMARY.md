@@ -50,8 +50,8 @@ The PoC `config.cleanup` was used in a real experiment, not only in the equivale
 
 Limits of this test: it is a single cycle, so cleanup found little or nothing old enough to delete. It
 shows that the generated file loads and that the real job behaves the same, but it does not exercise
-the deletion logic on aged data. The config swap was done by hand; nothing in `setup_expt.py` calls
-the adapter.
+the deletion logic on aged data (see the multi-cycle test below). The config swap was done by hand;
+nothing in `setup_expt.py` calls the adapter.
 
 ### ecFlow (C48_ATM_ecflow, ecFlow 5.11.4)
 
@@ -63,6 +63,36 @@ The same control-versus-PoC comparison was repeated with ecFlow, using
   cleanup header carries the walltime, node, task, and CPU settings.
 - Both suites ran to completion with no aborted tasks. `gfs_cleanup` exited 0 in both, with the same
   cleanup variables and exclude string in the job logs.
+
+### Multi-cycle deletion test (C96C48_hybatmDA, Rocoto, Ursa)
+
+To exercise the deletion logic, the cycled hybrid DA case `dev/ci/cases/pr/C96C48_hybatmDA.yaml` was
+run for 4 cycles (2021122018 to 2021122112, `edate` extended in a scratch copy of the case) as a
+control and a PoC experiment. Both used the same short cleanup windows (`SELECTIVE_CLEANUP_MIN=6`,
+`SELECTIVE_CLEANUP_MAX=12`): edited in the control's `config.cleanup`, and in the PoC through
+`adapter.py --override layers/test/short_windows.yaml`. The generated Rocoto XML was identical for the
+two apart from the timestamp.
+
+- **Run:** all 4 cycles completed in both experiments ("This cycle is complete: Success").
+- **Result:** the COM trees match. The file lists differ by 3 job-log files only, from task reruns
+  and failed archive tasks around a login-node reboot, not from data files. File counts per cycle
+  directory are identical. The 12/21 06Z cycle was cleaned by the later cleanup in both: `gdas` went from
+  about 550 files to 8 (the files inspected were `*analysis.atm.a*.nc` and `cnvstat.tar` files, the
+  `gdas` exclude patterns) and the `enkfgdas` directory was removed.
+- **Limit: the delete-everything stage was not exercised.** Cleanup only deletes a cycle once that
+  cycle's Rocoto log shows "This cycle is complete: Success". The 18Z and 00Z cycles completed only
+  after the later cleanups had run (held by the 3-hour `gfs_fcst_seg0` job that cleanup waits on), so
+  those cleanups skipped them. Only the selective stage (files between MIN and MAX hours old, with the
+  exclude patterns) was compared. Files older than MAX were never removed in this run.
+- **Other limits:** one system (gfs) on one machine (Ursa). The `enkf*` exclude pattern
+  (`*f006.ens*`) was in effect, but the removed `enkfgdas` directory means the retention of excluded
+  files for that RUN was not observed. ecFlow was not tested for the cycled case: the cleanup script
+  reads Rocoto cycle logs, so it deletes nothing under ecFlow, and the repository's ecFlow generator
+  is forecast-only.
+- **Environment note:** `DO_ARCHCOM` defaults to `YES` on Ursa, and the cycled archive tasks failed
+  with `hsi chgrp rstprod ... HPSS_EPERM` (no HPSS permission to set the restricted group). The archive
+  tasks were turned off in both experiments (`DO_ARCHCOM="NO"` in `config.base`, then the XML was
+  regenerated). This is unrelated to cleanup and was identical in the control.
 
 ## What works with current uwtools
 
@@ -94,8 +124,9 @@ selective-cleanup exclusions. The GW team considers both likely oversights.
 
 1. Review these results with the GW team and Alex at the Phase 1 review, via a draft PR to
    NOAA-EMC/global-workflow.
-1a. Repeat the C48_ATM run with multiple cycles or staged aged data to exercise the deletion logic, and
-   with another system and machine.
+1a. Repeat the multi-cycle test so the delete-everything stage is exercised (for example by rerunning
+   cleanup for the later cycles once every cycle has completed, or by making the 18Z and 00Z cycles
+   complete before the later cleanups), and on another system and machine.
 2. Propose to the uwtools team: an `export` option for shell output, and a way to express
    cross-field rules or warnings alongside schemas.
 3. Phase 2: apply the same pattern to a task with resolution-dependent settings (e.g.
